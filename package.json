@@ -1,0 +1,20 @@
+{
+  "name": "pm-panel-local",
+  "version": "1.0.0",
+  "private": true,
+  "description": "项目管理面板：项目 + 待办、甘特图、按日视图、SQLite 本地持久化",
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node --watch server.mjs",
+    "backup": "node scripts/backup.mjs",
+    "restore": "node scripts/restore.mjs",
+    "test": "node scripts/test-api.mjs && node scripts/check-p1-api.mjs && node scripts/check-a11y.mjs",
+    "test:ui": "node scripts/check-empty.mjs && node scripts/check-a-api.mjs && node scripts/check-p1-ui.mjs && node scripts/check-p1-progress-ui.mjs && node scripts/check-drag-ui.mjs && node scripts/check-drag-real.mjs && node scripts/check-theme.mjs",
+    "supervisor": "node scripts/supervisor.mjs",
+    "autostart:install": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install-autostart.ps1",
+    "autostart:uninstall": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/uninstall-autostart.ps1"
+  },
+  "engines": {
+    "node": ">=22.5"
+  }
+}
