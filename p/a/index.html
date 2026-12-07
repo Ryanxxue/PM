@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=1280">
 <title>项目管理</title>
+<link rel="icon" type="image/svg+xml" href="/p/a/favicon.svg">
 <script>
   (function () {
     try {
@@ -38,6 +39,7 @@
   --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
   --mono:"Cascadia Code","SFMono-Regular",Consolas,monospace;
   --day-w:80px;
+  --today-w:140px;
 }
 *{box-sizing:border-box}
 html,body{height:100%}
@@ -79,6 +81,11 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .all-item.active{color:var(--accent);background:var(--accent-soft);border-color:var(--accent-line)}
 .new-project{margin:10px 6px 0;padding:8px;border:1px dashed var(--line-2);border-radius:8px;color:var(--dim);font-size:11px;text-align:center;transition:.15s}
 .new-project:hover{color:var(--accent);border-color:var(--accent)}
+.trash-entry{display:flex;align-items:center;gap:6px;margin:8px 6px 0;padding:8px;border-radius:8px;color:var(--dim);font-size:11px;transition:.15s;border:1px solid transparent}
+.trash-entry:hover{color:var(--ink);background:var(--surface-3)}
+.trash-entry em{margin-left:auto;font-style:normal;font-size:10px;color:var(--muted);background:var(--surface-3);border-radius:20px;padding:1px 6px;font-variant-numeric:tabular-nums}
+.trash-entry.has-items{color:var(--accent)}
+.trash-entry.has-items em{color:var(--accent);background:var(--accent-soft)}
 
 /* ---------- main ---------- */
 .main{min-width:0;display:flex;flex-direction:column;gap:12px;overflow:hidden}
@@ -131,15 +138,15 @@ h1{margin:0;font-size:24px;line-height:1.1;letter-spacing:-.03em;font-weight:650
 .day .dow{font-size:10px}
 .day .dnum{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
 .day.weekend{background:var(--surface-2)}
-.day.today{background:var(--accent-soft);color:var(--accent)}
+.day.today{width:var(--today-w);background:var(--accent-soft);color:var(--accent)}
 .day.today .dnum{color:var(--accent);font-weight:700}
 .bg{position:absolute;z-index:0;display:flex;pointer-events:none}
 .bgcol{width:var(--day-w);flex:none;border-right:1px solid var(--line)}
 .bgcol.weekend{background:var(--surface-2)}
-.bgcol.today{background:var(--accent-soft)}
+.bgcol.today{width:var(--today-w);background:var(--accent-soft)}
 .grow{display:flex;position:relative;z-index:1;border-bottom:1px solid var(--line);min-height:38px}
 .grow:hover{background:var(--surface-3)}
-.grow.project{min-height:48px;background:var(--surface-2)}
+.grow.project{min-height:96px;background:var(--surface-2)}
 .glabel{width:340px;flex:none;position:sticky;left:0;z-index:3;background:var(--surface);border-right:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) 44px 78px 38px;gap:8px;align-items:center;padding:0 12px;min-width:0}
 .grow.project .glabel{background:var(--surface-2)}
 .grow:hover .glabel{background:var(--surface-3)}
@@ -149,10 +156,13 @@ h1{margin:0;font-size:24px;line-height:1.1;letter-spacing:-.03em;font-weight:650
 .dot{width:7px;height:7px;border-radius:2px;flex:none}
 .pname{min-width:0;flex:1}
 .pname b{display:block;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.project-edit{position:absolute;right:0;top:50%;transform:translateY(-50%);z-index:2;width:20px;height:20px;border-radius:5px;color:var(--dim);font-size:14px;line-height:1;opacity:0;transition:.15s;background:var(--surface-2)}
-.grow:hover .project-edit,.project-edit:focus-visible{opacity:1}
-.grow:hover .project-edit{background:var(--surface-3)}
-.project-edit:hover{background:var(--surface-3);color:var(--ink)}
+.row-actions{position:absolute;right:0;top:50%;transform:translateY(-50%);z-index:2;display:flex;gap:2px;opacity:0;transition:.15s;padding-left:8px;border-radius:6px;background:linear-gradient(90deg,transparent,var(--surface-3) 28%)}
+.grow:hover .row-actions,.row-actions:focus-within{opacity:1}
+.row-btn{width:20px;height:20px;border-radius:5px;display:grid;place-items:center;color:var(--dim);line-height:1;background:var(--surface-2)}
+.row-btn:hover{background:var(--surface-3);color:var(--ink)}
+.row-btn.danger:hover{color:var(--danger);background:color-mix(in srgb,var(--danger) 10%,var(--surface))}
+.row-btn svg{width:12px;height:12px}
+.grow:hover .pname b,.grow:hover .tname{padding-right:44px}
 .owner-cell{display:flex;align-items:center}
 .avatar-sm{width:20px;height:20px;border-radius:50%;background:var(--surface-3);color:var(--muted);display:grid;place-items:center;font-size:10px;font-weight:600}
 .date-cell{font-size:10px;color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis}
@@ -170,18 +180,18 @@ h1{margin:0;font-size:24px;line-height:1.1;letter-spacing:-.03em;font-weight:650
 .bar.saving{opacity:.55;pointer-events:none}
 .bar[role="button"]:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .bar .fill{position:absolute;inset:0 auto 0 0;border-radius:4px}
-.project-bar{top:13px;height:22px;border:1px solid color-mix(in srgb,var(--c) 35%,var(--surface));background:color-mix(in srgb,var(--c) 12%,var(--surface))}
+.project-bar{top:calc(50% - 22px);height:44px;border:1px solid color-mix(in srgb,var(--c) 35%,var(--surface));background:color-mix(in srgb,var(--c) 12%,var(--surface))}
 .project-bar .fill{background:var(--c);opacity:.78}
 .todo-bar{top:9px;height:20px;border:1px solid color-mix(in srgb,var(--c) 30%,var(--surface));background:color-mix(in srgb,var(--c) 10%,var(--surface))}
 .todo-bar .fill{background:var(--c);opacity:.9}
 .todo-bar.done{opacity:.45}
-.bar-label{position:absolute;left:2px;top:50%;transform:translateY(-50%);z-index:2;max-width:calc(var(--day-w) - 12px);padding:1px 4px;border-radius:3px;background:color-mix(in srgb,var(--surface) 86%,transparent);color:var(--ink);font-size:10px;font-weight:600;line-height:1.2;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.bar-label{position:absolute;left:2px;top:50%;transform:translateY(-50%);z-index:2;max-width:max(calc(var(--day-w) - 12px), calc(100% - 10px));padding:1px 4px;border-radius:3px;background:color-mix(in srgb,var(--surface) 86%,transparent);color:var(--ink);font-size:10px;font-weight:600;line-height:1.2;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .today-line{position:absolute;top:56px;bottom:0;width:1.5px;background:var(--accent);opacity:.8;z-index:2;pointer-events:none}
 .today-line span{position:absolute;top:5px;left:50%;transform:translateX(-50%);background:var(--accent-strong);color:#fff;font-size:10px;font-weight:600;padding:2px 5px;border-radius:4px;white-space:nowrap}
 .gantt-card:after{content:"";position:absolute;left:1px;right:1px;bottom:1px;height:34px;border-radius:0 0 17px 17px;background:linear-gradient(180deg,transparent,var(--surface));pointer-events:none;z-index:8}
 
 /* ---------- today ---------- */
-.today{
+aside.today{
   background:var(--surface);border:1px solid var(--line);border-radius:18px;
   box-shadow:0 1px 2px rgba(20,24,40,.03),0 10px 30px rgba(20,24,40,.04);
   display:flex;flex-direction:column;min-height:0;overflow:hidden;
@@ -245,6 +255,14 @@ h1{margin:0;font-size:24px;line-height:1.1;letter-spacing:-.03em;font-weight:650
 .modal .check-row{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:11px;margin:2px 0 12px}
 .modal .check-row input{width:auto;margin:0;accent-color:var(--accent)}
 .modal .form-error{color:var(--danger);font-size:10.5px;min-height:14px;margin:2px 0 0}
+#trashModal{width:min(520px,100%)}
+.trash-group h4{margin:14px 0 6px;font-size:10.5px;letter-spacing:.06em;color:var(--dim);display:flex;justify-content:space-between}
+.trash-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:9px;margin-bottom:6px;background:var(--surface-2)}
+.trash-item b{display:block;font-size:12px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trash-item small{display:block;color:var(--dim);font-size:10px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trash-acts{display:flex;gap:4px}
+.trash-acts .btn{padding:5px 8px;font-size:10.5px}
+.trash-empty{color:var(--dim);font-size:11px;line-height:1.8;padding:22px 4px;text-align:center}
 .empty-state{min-height:440px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:60px 40px;text-align:center}
 .empty-state .empty-icon{width:54px;height:54px;border-radius:16px;display:grid;place-items:center;background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);font-size:24px;box-shadow:0 8px 24px rgba(47,91,255,.08)}
 .empty-state h3{margin:4px 0 0;font-size:17px;letter-spacing:-.02em}
@@ -304,7 +322,7 @@ h1{margin:0;font-size:24px;line-height:1.1;letter-spacing:-.03em;font-weight:650
   box-shadow:0 1px 2px rgba(0,0,0,.2),0 10px 30px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.10);
 }
 :root[data-theme="dark"] .sidebar,
-:root[data-theme="dark"] .today,
+:root[data-theme="dark"] aside.today,
 :root[data-theme="dark"] .gantt-card,
 :root[data-theme="dark"] .stats{
   box-shadow:0 1px 2px rgba(0,0,0,.2),0 10px 30px rgba(0,0,0,.18);
@@ -327,6 +345,7 @@ h1{margin:0;font-size:24px;line-height:1.1;letter-spacing:-.03em;font-weight:650
     <div class="side-head"><span>项目</span><em id="projectCount">4</em></div>
     <div class="project-list" id="projectList"></div>
     <button class="new-project" data-new-project>+ 新建项目</button>
+    <button class="trash-entry" id="trashEntry" type="button" data-open-trash aria-label="打开回收站">回收站<em>0</em></button>
   </aside>
 
   <main class="main">
@@ -410,8 +429,18 @@ h1{margin:0;font-size:24px;line-height:1.1;letter-spacing:-.03em;font-weight:650
   const fmtTime = (v) => { const d = parse(v); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
   const todoTip = (t) => [t.title, `${fmtTime(t.start)}–${fmtTime(t.end)}`, t.assignee].filter(Boolean).map(esc).join(' · ');
   const esc = (s) => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const ICON_EDIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3Z"/></svg>';
+  const ICON_TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>';
   const today = sod(new Date());
-  const DAY_W = 80;
+  const DAY_W = 80, TODAY_W = 140;
+  const axisX = (i, dayW, todayIdx, todayW) => i * dayW + (todayIdx !== null && i > todayIdx ? todayW - dayW : 0);
+  const axisIdxAtX = (x, dayW, todayIdx, todayW) => {
+    if (todayIdx === null) return Math.floor(x / dayW);
+    const cut = todayIdx * dayW;
+    if (x < cut) return Math.floor(x / dayW);
+    if (x < cut + todayW) return todayIdx;
+    return todayIdx + 1 + Math.floor((x - cut - todayW) / dayW);
+  };
   state.selectedDate = today;
   const tone = (p) => TONE[p.tone] || TONE.blue;
   const todosOf = (p) => D.todos.filter(t => t.projectId === p.id);
@@ -442,6 +471,13 @@ h1{margin:0;font-size:24px;line-height:1.1;letter-spacing:-.03em;font-weight:650
           <span class="pbar"><i style="width:${pct(p)}%;background:${c}"></i></span>
         </button>`;
       }).join('');
+    const trash = D.trash || { projects: [], todos: [] };
+    const trashTotal = trash.projects.length + trash.todos.length;
+    const trashEntry = $('#trashEntry');
+    if (trashEntry) {
+      trashEntry.querySelector('em').textContent = trashTotal;
+      trashEntry.classList.toggle('has-items', trashTotal > 0);
+    }
   }
 
   function renderStats(){
@@ -459,12 +495,15 @@ h1{margin:0;font-size:24px;line-height:1.1;letter-spacing:-.03em;font-weight:650
       <div class="stat" title="按本周有排期的待办统计"><span>本周完成率</span><b>${rate}<em>%</em></b></div>`;
   }
 
-  function barGeom(item, r, dayW, labelW){
+  function barGeom(item, r, axis){
+    const { dayW, labelW, todayIdx, todayW } = axis;
     const s = sod(item.start), e = sod(item.end || item.start);
     const from = Math.max(0, diff(s, r.start));
     const to = Math.min(r.days-1, diff(e, r.start));
     if (to < 0 || from > r.days-1) return null;
-    return { left: labelW + from*dayW + 3, width: Math.max(dayW - 8, (to-from+1)*dayW - 8) };
+    const x0 = axisX(from, dayW, todayIdx, todayW);
+    const x1 = axisX(to+1, dayW, todayIdx, todayW);
+    return { left: labelW + x0 + 3, width: Math.max(dayW - 8, x1 - x0 - 8) };
   }
 
   function renderPrimaryActions(){
@@ -486,6 +525,10 @@ h1{margin:0;font-size:24px;line-height:1.1;letter-spacing:-.03em;font-weight:650
     const dayW = DAY_W, labelW = 340;
     const days = Array.from({length:r.days}, (_,i) => add(r.start,i));
     const todayIdx = diff(today, r.start);
+    const todayW = TODAY_W;
+    const todayCol = todayIdx >= 0 && todayIdx < r.days ? todayIdx : null;
+    const extraW = todayCol === null ? 0 : todayW - dayW;
+    const axis = { dayW, labelW, todayIdx: todayCol, todayW };
     const projects = D.projects.filter(p => state.filter==='all' || p.id===state.filter);
 
     if (state.offline) {
@@ -524,7 +567,7 @@ h1{margin:0;font-size:24px;line-height:1.1;letter-spacing:-.03em;font-weight:650
     let rows = '';
     for (const p of projects) {
       const c = tone(p), todos = todosOf(p).sort((a,b) => parse(a.start)-parse(b.start));
-      const g = barGeom(p, r, dayW, labelW);
+      const g = barGeom(p, r, axis);
       const closed = state.collapsed.has(p.id);
       rows += `<div class="grow project">
         <div class="glabel project-label">
@@ -532,41 +575,48 @@ h1{margin:0;font-size:24px;line-height:1.1;letter-spacing:-.03em;font-weight:650
             <button class="chev ${closed?'closed':''}" data-toggle="${p.id}" title="展开/收起" aria-label="展开或收起 ${esc(p.name)}" aria-expanded="${!closed}">▼</button>
             <span class="dot" style="background:${c}"></span>
             <span class="pname" title="${esc(p.desc || p.team || p.name)}"><b>${esc(p.name)}</b></span>
-            <button class="project-edit" data-project-edit="${p.id}" title="编辑项目" aria-label="编辑项目 ${esc(p.name)}">⋯</button>
+            <span class="row-actions">
+              <button type="button" class="row-btn" data-project-edit="${p.id}" title="编辑项目" aria-label="编辑项目 ${esc(p.name)}">${ICON_EDIT}</button>
+              <button type="button" class="row-btn danger" data-trash-project="${p.id}" title="移入回收站" aria-label="删除项目 ${esc(p.name)}">${ICON_TRASH}</button>
+            </span>
           </div>
           <div class="owner-cell"><span class="avatar-sm" title="${esc(p.owner || '')}">${esc((p.owner || '—').slice(0,1))}</span></div>
           <div class="date-cell">${fmtMD(p.start)}–${fmtMD(p.end)}</div>
           <div class="progress-cell" title="已完成 ${doneOf(p)}/${todos.length}">${pct(p)}%</div>
         </div>
-        <div class="track" style="width:${r.days*dayW}px">${g ? `<div class="bar project-bar" data-project-edit="${p.id}" role="button" tabindex="0" aria-label="编辑项目 ${esc(p.name)}" style="left:${g.left-labelW}px;width:${g.width}px;--c:${c}" title="拖拽改期，点击编辑 · ${esc(p.name)} · ${fmtMD(p.start)}–${fmtMD(p.end)} · 平均进度 ${pct(p)}% · 完成 ${doneOf(p)}/${todos.length}"><div class="fill" style="width:${pct(p)}%"></div></div>` : ''}</div>
+        <div class="track" style="width:${r.days*dayW + extraW}px">${g ? `<div class="bar project-bar" data-project-edit="${p.id}" role="button" tabindex="0" aria-label="编辑项目 ${esc(p.name)}" style="left:${g.left-labelW}px;width:${g.width}px;--c:${c}" title="拖拽改期，点击编辑 · ${esc(p.name)} · ${fmtMD(p.start)}–${fmtMD(p.end)} · 平均进度 ${pct(p)}% · 完成 ${doneOf(p)}/${todos.length}"><div class="fill" style="width:${pct(p)}%"></div></div>` : ''}</div>
       </div>`;
       if (!closed) {
         for (const t of todos) {
-          const tg = barGeom(t, r, dayW, labelW);
+          const tg = barGeom(t, r, axis);
           rows += `<div class="grow">
             <div class="glabel todo-label">
               <div class="task-cell">
                 <button class="check ${t.done?'done':''} ${state.pending.has(t.id)?'saving':''}" data-check="${t.id}" title="切换完成" aria-pressed="${t.done}" aria-label="${t.done?'取消完成':'标记完成'} ${esc(t.title)}" ${state.pending.has(t.id)?'disabled':''}>✓</button>
                 <span class="tname" data-todo-open="${t.id}">${esc(t.title)}</span>
+                <span class="row-actions">
+                  <button type="button" class="row-btn" data-todo-open="${t.id}" title="编辑待办" aria-label="编辑待办 ${esc(t.title)}">${ICON_EDIT}</button>
+                  <button type="button" class="row-btn danger" data-trash-todo="${t.id}" title="移入回收站" aria-label="删除待办 ${esc(t.title)}">${ICON_TRASH}</button>
+                </span>
               </div>
               <div class="owner-cell"><span class="avatar-sm" title="${esc(t.assignee || '')}">${esc((t.assignee || '—').slice(0,1))}</span></div>
               <div class="date-cell">${fmtMD(t.start)}${key(sod(t.start)) === key(sod(t.end)) ? '' : `–${fmtMD(t.end)}`}</div>
               <div class="progress-cell">${t.done ? 100 : t.progress}%</div>
             </div>
-            <div class="track" style="width:${r.days*dayW}px">${tg ? `<div class="bar todo-bar ${t.done?'done':''}" data-todo-open="${t.id}" role="button" tabindex="0" aria-label="编辑待办 ${esc(t.title)}" style="left:${tg.left-labelW}px;width:${tg.width}px;--c:${c}" title="拖拽改期，点击编辑 · ${todoTip(t)}"><div class="fill" style="width:${t.progress}%"></div><span class="bar-label" aria-hidden="true">${esc(t.title)}</span></div>` : ''}</div>
+            <div class="track" style="width:${r.days*dayW + extraW}px">${tg ? `<div class="bar todo-bar ${t.done?'done':''}" data-todo-open="${t.id}" role="button" tabindex="0" aria-label="编辑待办 ${esc(t.title)}" style="left:${tg.left-labelW}px;width:${tg.width}px;--c:${c}" title="拖拽改期，点击编辑 · ${todoTip(t)}"><div class="fill" style="width:${t.progress}%"></div><span class="bar-label" aria-hidden="true">${esc(t.title)}</span></div>` : ''}</div>
           </div>`;
         }
       }
     }
 
-    const line = todayIdx >= 0 && todayIdx < r.days ? `<div class="today-line" style="left:${labelW + (todayIdx+0.5)*dayW}px"><span>今天</span></div>` : '';
+    const line = todayIdx >= 0 && todayIdx < r.days ? `<div class="today-line" style="left:${labelW + todayCol*dayW + todayW/2}px"><span>今天</span></div>` : '';
     const scroller = $('#ganttScroll');
     const prev = scroller.scrollLeft;
     $('#ganttInner').innerHTML = head + bg + rows + line;
-    $('#ganttInner').style.width = `${labelW + r.days*dayW}px`;
+    $('#ganttInner').style.width = `${labelW + r.days*dayW + extraW}px`;
     if (state.jump) {
       const focusIdx = diff(state.selectedDate || today, r.start);
-      scroller.scrollLeft = Math.max(0, (Math.max(0, Math.min(r.days - 1, focusIdx)) - 2) * dayW);
+      scroller.scrollLeft = Math.max(0, axisX(Math.max(0, Math.min(r.days - 1, focusIdx)), dayW, todayCol, todayW) - 2*dayW);
       state.jump = false;
     } else {
       scroller.scrollLeft = prev;
@@ -752,7 +802,7 @@ h1{margin:0;font-size:24px;line-height:1.1;letter-spacing:-.03em;font-weight:650
   }
 
   function openModal(html) {
-    lastFocused = document.activeElement;
+    if (!modalRoot.contains(document.activeElement)) lastFocused = document.activeElement;
     modalRoot.innerHTML = `<div class="modal-backdrop" data-backdrop>${html}</div>`;
     const dialog = modalRoot.querySelector('.modal');
     if (dialog) {
@@ -857,14 +907,14 @@ h1{margin:0;font-size:24px;line-height:1.1;letter-spacing:-.03em;font-weight:650
     const project = D.projects.find((x) => x.id === id);
     if (!project) return;
     const count = todosOf(project).length;
-    const detail = count ? `将同时删除 ${count} 条待办。` : '';
-    if (!window.confirm(`删除项目「${project.name}」？${detail}`)) return;
+    const detail = count ? `，${count} 条待办会一起移入` : '';
+    if (!window.confirm(`将项目「${project.name}」移入回收站${detail}？可在回收站恢复。`)) return;
     try {
       await api(`/api/projects/${encodeURIComponent(id)}`, { method: 'DELETE' });
       if (state.filter === id) state.filter = 'all';
       closeModal();
       render();
-      toast('项目已删除');
+      toast('项目已移入回收站');
     } catch (err) {
       toast(`删除失败：${err.message}`);
     }
@@ -991,13 +1041,86 @@ h1{margin:0;font-size:24px;line-height:1.1;letter-spacing:-.03em;font-weight:650
   }
 
   async function deleteTodo(id) {
-    if (!window.confirm('删除这条待办？')) return;
+    const todo = D.todos.find((x) => x.id === id);
+    const name = todo?.title || '这条待办';
+    if (!window.confirm(`将「${name}」移入回收站？可在回收站恢复。`)) return;
     try {
       await api(`/api/todos/${encodeURIComponent(id)}`, { method: 'DELETE' });
       closeModal();
-      toast('已删除');
+      toast('待办已移入回收站');
     } catch (err) {
       toast(`删除失败：${err.message}`);
+    }
+  }
+
+  function openTrashModal() {
+    const trash = D.trash || { projects: [], todos: [] };
+    const total = trash.projects.length + trash.todos.length;
+    const fmtWhen = (iso) => {
+      if (!iso) return '';
+      const d = new Date(iso);
+      return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    };
+    const projectRows = trash.projects.map((p) => `
+      <div class="trash-item">
+        <div><b>${esc(p.name)}</b><small>项目 · ${fmtMD(p.start)}–${fmtMD(p.end)} · 移入于 ${fmtWhen(p.deletedAt)}</small></div>
+        <div class="trash-acts">
+          <button type="button" class="btn" data-restore-project="${p.id}">恢复</button>
+          <button type="button" class="btn danger" data-purge-project="${p.id}">彻底删除</button>
+        </div>
+      </div>`).join('');
+    const todoRows = trash.todos.map((t) => `
+      <div class="trash-item">
+        <div><b>${esc(t.title)}</b><small>${esc(t.projectName)} · ${fmtMD(t.start)} · 移入于 ${fmtWhen(t.deletedAt)}</small></div>
+        <div class="trash-acts">
+          <button type="button" class="btn" data-restore-todo="${t.id}">恢复</button>
+          <button type="button" class="btn danger" data-purge-todo="${t.id}">彻底删除</button>
+        </div>
+      </div>`).join('');
+    openModal(`
+      <div class="modal" id="trashModal">
+        <div class="modal-head"><h3>回收站 <span style="color:var(--dim);font-size:11px;font-weight:400">${total} 项</span></h3><button type="button" class="modal-close" data-close aria-label="关闭">×</button></div>
+        ${total ? `
+          ${trash.projects.length ? `<div class="trash-group"><h4><span>项目</span><span>${trash.projects.length}</span></h4>${projectRows}</div>` : ''}
+          ${trash.todos.length ? `<div class="trash-group"><h4><span>待办</span><span>${trash.todos.length}</span></h4>${todoRows}</div>` : ''}
+        ` : '<div class="trash-empty">回收站是空的。<br>删除的项目和待办会先放这里，可随时恢复。</div>'}
+        <div class="modal-actions">
+          ${total ? '<button type="button" class="btn danger" data-purge-all>清空回收站</button>' : ''}
+          <button type="button" class="btn" data-close>关闭</button>
+        </div>
+      </div>
+    `);
+  }
+
+  async function restoreTrashItem(type, id) {
+    try {
+      await api('/api/trash/restore', { method: 'POST', body: JSON.stringify({ type, id }) });
+      toast('已恢复');
+      openTrashModal();
+    } catch (err) {
+      toast(`恢复失败：${err.message}`);
+    }
+  }
+
+  async function purgeTrashItem(type, id) {
+    if (!window.confirm('彻底删除后无法恢复，确定继续？')) return;
+    try {
+      await api('/api/trash/purge', { method: 'POST', body: JSON.stringify({ type, id }) });
+      toast('已彻底删除');
+      openTrashModal();
+    } catch (err) {
+      toast(`删除失败：${err.message}`);
+    }
+  }
+
+  async function purgeAllTrash() {
+    if (!window.confirm('清空回收站？其中内容会被彻底删除，无法恢复。')) return;
+    try {
+      await api('/api/trash/purge', { method: 'POST', body: JSON.stringify({ all: true }) });
+      toast('回收站已清空');
+      openTrashModal();
+    } catch (err) {
+      toast(`清空失败：${err.message}`);
     }
   }
 
@@ -1024,22 +1147,24 @@ h1{margin:0;font-size:24px;line-height:1.1;letter-spacing:-.03em;font-weight:650
   function moveBarDrag(event) {
     const drag = state.drag;
     if (!drag) return;
-    const delta = Math.round((event.clientX - drag.startX) / DAY_W);
+    const idx = axisIdxAtX(drag.originLeft + (event.clientX - drag.startX), DAY_W, drag.colIdx, TODAY_W);
+    const delta = idx - drag.originIdx;
     if (delta === drag.delta) return;
     drag.delta = delta;
     drag.moved = delta !== 0;
-    drag.bar.style.transform = `translateX(${delta * DAY_W}px)`;
+    drag.shift = axisX(drag.originIdx + delta, DAY_W, drag.colIdx, TODAY_W) - axisX(drag.originIdx, DAY_W, drag.colIdx, TODAY_W);
+    drag.bar.style.transform = `translateX(${drag.shift}px)`;
     if (drag.moved && event.cancelable) event.preventDefault();
   }
 
   async function finishBarDrag() {
     const drag = state.drag;
     if (!drag) return;
-    const { bar, type, id, start, end, delta, moved } = drag;
+    const { bar, type, id, start, end, delta, moved, shift } = drag;
     cleanupBarDrag();
     if (!moved) return;
     state.suppressClickUntil = performance.now() + 400;
-    bar.style.transform = `translateX(${delta * DAY_W}px)`;
+    bar.style.transform = `translateX(${shift}px)`;
     bar.classList.add('saving');
     try {
       if (type === 'project') {
@@ -1070,7 +1195,12 @@ h1{margin:0;font-size:24px;line-height:1.1;letter-spacing:-.03em;font-weight:650
     const id = type === 'project' ? bar.dataset.projectEdit : bar.dataset.todoOpen;
     const item = type === 'project' ? D.projects.find((p) => p.id === id) : D.todos.find((t) => t.id === id);
     if (!item || (type === 'todo' && state.pending.has(id))) return;
-    state.drag = { bar, type, id, startX: event.clientX, delta: 0, moved: false, start: item.start, end: item.end };
+    const ganttRange = range();
+    const rawTodayIdx = diff(today, ganttRange.start);
+    const colIdx = rawTodayIdx >= 0 && rawTodayIdx < ganttRange.days ? rawTodayIdx : null;
+    const originLeft = parseFloat(bar.style.left) || 0;
+    state.drag = { bar, type, id, startX: event.clientX, delta: 0, moved: false, start: item.start, end: item.end,
+      colIdx, originLeft, originIdx: axisIdxAtX(originLeft, DAY_W, colIdx, TODAY_W), shift: 0 };
     bar.classList.add('dragging');
     document.addEventListener('pointermove', moveBarDrag);
     document.addEventListener('pointerup', finishBarDrag);
@@ -1093,6 +1223,22 @@ h1{margin:0;font-size:24px;line-height:1.1;letter-spacing:-.03em;font-weight:650
 
   document.addEventListener('click', (e) => {
     if (performance.now() < state.suppressClickUntil) { state.suppressClickUntil = 0; return; }
+    const openTrash = e.target.closest('[data-open-trash]');
+    if (openTrash) { openTrashModal(); return; }
+    const restoreProject = e.target.closest('[data-restore-project]');
+    if (restoreProject) { restoreTrashItem('project', restoreProject.dataset.restoreProject); return; }
+    const restoreTodo = e.target.closest('[data-restore-todo]');
+    if (restoreTodo) { restoreTrashItem('todo', restoreTodo.dataset.restoreTodo); return; }
+    const purgeProject = e.target.closest('[data-purge-project]');
+    if (purgeProject) { purgeTrashItem('project', purgeProject.dataset.purgeProject); return; }
+    const purgeTodo = e.target.closest('[data-purge-todo]');
+    if (purgeTodo) { purgeTrashItem('todo', purgeTodo.dataset.purgeTodo); return; }
+    const purgeAll = e.target.closest('[data-purge-all]');
+    if (purgeAll) { purgeAllTrash(); return; }
+    const trashProjectItem = e.target.closest('[data-trash-project]');
+    if (trashProjectItem) { deleteProject(trashProjectItem.dataset.trashProject); return; }
+    const trashTodoItem = e.target.closest('[data-trash-todo]');
+    if (trashTodoItem) { deleteTodo(trashTodoItem.dataset.trashTodo); return; }
     const edit = e.target.closest('[data-project-edit]');
     if (edit) { openProjectModal(edit.dataset.projectEdit); return; }
     const delProject = e.target.closest('[data-delete-project]');

@@ -8,11 +8,12 @@ import { makeSeed } from './server/seed.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.join(ROOT, 'data');
-const DB_PATH = path.join(DATA_DIR, 'pm.db');
+const DB_PATH = process.env.PM_DB ? path.resolve(process.env.PM_DB) : path.join(DATA_DIR, 'pm.db');
 const PORT = Number(process.env.PORT || 8080);
 const HOST = process.env.HOST || '127.0.0.1';
 
 mkdirSync(DATA_DIR, { recursive: true });
+mkdirSync(path.dirname(DB_PATH), { recursive: true });
 
 const db = new DatabaseSync(DB_PATH);
 db.exec('PRAGMA journal_mode = WAL;');
@@ -57,6 +58,14 @@ const todoColumns = db.prepare('PRAGMA table_info(todos)').all().map((c) => c.na
 if (!todoColumns.includes('progress_before_done')) {
   db.exec('ALTER TABLE todos ADD COLUMN progress_before_done INTEGER NOT NULL DEFAULT 0;');
 }
+
+const hasColumn = (table, column) => db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column);
+if (!hasColumn('projects', 'deleted_at')) db.exec('ALTER TABLE projects ADD COLUMN deleted_at TEXT;');
+if (!hasColumn('todos', 'deleted_at')) db.exec('ALTER TABLE todos ADD COLUMN deleted_at TEXT;');
+db.exec(`
+  CREATE INDEX IF NOT EXISTS idx_projects_deleted ON projects(deleted_at);
+  CREATE INDEX IF NOT EXISTS idx_todos_deleted ON todos(deleted_at);
+`);
 
 const pad = (n) => String(n).padStart(2, '0');
 const todayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -111,8 +120,42 @@ function seedIfEmpty() {
 
 seedIfEmpty();
 
+function readTrash() {
+  const projects = db.prepare('SELECT * FROM projects WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC, id').all().map((p) => ({
+    id: p.id,
+    name: p.name,
+    code: p.code,
+    tone: p.tone,
+    owner: p.owner,
+    team: p.team,
+    start: p.start,
+    end: p.end,
+    desc: p.description,
+    deletedAt: p.deleted_at
+  }));
+  const todos = db.prepare(`
+    SELECT t.*, p.name AS project_name FROM todos t
+    LEFT JOIN projects p ON p.id = t.project_id
+    WHERE t.deleted_at IS NOT NULL
+    ORDER BY t.deleted_at DESC, t.id
+  `).all().map((t) => ({
+    id: t.id,
+    projectId: t.project_id,
+    projectName: t.project_name || '（项目已删除）',
+    title: t.title,
+    start: t.start,
+    end: t.end,
+    done: Boolean(t.done),
+    progress: Number(t.progress),
+    assignee: t.assignee,
+    priority: t.priority,
+    deletedAt: t.deleted_at
+  }));
+  return { projects, todos };
+}
+
 function readState() {
-  const projects = db.prepare('SELECT * FROM projects ORDER BY created_at, id').all().map((p) => ({
+  const projects = db.prepare('SELECT * FROM projects WHERE deleted_at IS NULL ORDER BY created_at, id').all().map((p) => ({
     id: p.id,
     name: p.name,
     code: p.code,
@@ -123,7 +166,7 @@ function readState() {
     end: p.end,
     desc: p.description
   }));
-  const todos = db.prepare('SELECT * FROM todos ORDER BY start, id').all().map((t) => ({
+  const todos = db.prepare('SELECT * FROM todos WHERE deleted_at IS NULL ORDER BY start, id').all().map((t) => ({
     id: t.id,
     projectId: t.project_id,
     title: t.title,
@@ -144,7 +187,8 @@ function readState() {
         seedDate: getMeta('seedDate') || todayKey()
       },
       projects,
-      todos
+      todos,
+      trash: readTrash()
     }
   };
 }
@@ -207,7 +251,7 @@ function shiftDateValue(value, days) {
   return timePart ? `${next}T${timePart}` : next;
 }
 function getProjectOrThrow(projectId) {
-  const project = db.prepare('SELECT * FROM projects WHERE id = ?').get(projectId);
+  const project = db.prepare('SELECT * FROM projects WHERE id = ? AND deleted_at IS NULL').get(projectId);
   if (!project) throw new HttpError(400, 'project not found');
   return project;
 }
@@ -219,7 +263,7 @@ function assertTodoWithinProject(projectId, start, end) {
   return project;
 }
 function assertProjectContainsTodos(projectId, start, end) {
-  const bad = db.prepare('SELECT title, start, end FROM todos WHERE project_id = ?').all(projectId)
+  const bad = db.prepare('SELECT title, start, end FROM todos WHERE project_id = ? AND deleted_at IS NULL').all(projectId)
     .find((t) => datePart(t.start) < start || datePart(t.end) > end);
   if (bad) throw new HttpError(400, `项目时段需包含待办「${bad.title}」`);
 }
@@ -257,7 +301,7 @@ function updateProject(id, body) {
     if (dayDiff(nextEnd, existing.end) !== delta) {
       throw new HttpError(400, 'shiftTodos requires start and end to move by the same number of days');
     }
-    todosToShift = db.prepare('SELECT id, title, start, end FROM todos WHERE project_id = ?').all(id);
+    todosToShift = db.prepare('SELECT id, title, start, end FROM todos WHERE project_id = ? AND deleted_at IS NULL').all(id);
     for (const todo of todosToShift) {
       const shiftedStart = shiftDateValue(todo.start, delta);
       const shiftedEnd = shiftDateValue(todo.end, delta);
@@ -301,10 +345,19 @@ function updateProject(id, body) {
   bumpVersion();
 }
 
-function deleteProject(id) {
-  const existing = db.prepare('SELECT id FROM projects WHERE id = ?').get(id);
+function trashProject(id) {
+  const existing = db.prepare('SELECT id FROM projects WHERE id = ? AND deleted_at IS NULL').get(id);
   if (!existing) throw new HttpError(404, 'project not found');
-  db.prepare('DELETE FROM projects WHERE id = ?').run(id);
+  const now = new Date().toISOString();
+  db.exec('BEGIN');
+  try {
+    db.prepare('UPDATE projects SET deleted_at = ?, updated_at = ? WHERE id = ?').run(now, now, id);
+    db.prepare('UPDATE todos SET deleted_at = ?, updated_at = ? WHERE project_id = ? AND deleted_at IS NULL').run(now, now, id);
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
   bumpVersion();
 }
 
@@ -365,10 +418,59 @@ function updateTodo(id, body) {
   bumpVersion();
 }
 
-function deleteTodo(id) {
-  const existing = db.prepare('SELECT id FROM todos WHERE id = ?').get(id);
+function trashTodo(id) {
+  const existing = db.prepare('SELECT id FROM todos WHERE id = ? AND deleted_at IS NULL').get(id);
   if (!existing) throw new HttpError(404, 'todo not found');
-  db.prepare('DELETE FROM todos WHERE id = ?').run(id);
+  const now = new Date().toISOString();
+  db.prepare('UPDATE todos SET deleted_at = ?, updated_at = ? WHERE id = ?').run(now, now, id);
+  bumpVersion();
+}
+
+function restoreFromTrash(body) {
+  const type = body.type;
+  const id = requireString(body.id, 'id');
+  const now = new Date().toISOString();
+  if (type === 'project') {
+    const project = db.prepare('SELECT * FROM projects WHERE id = ? AND deleted_at IS NOT NULL').get(id);
+    if (!project) throw new HttpError(404, '回收站里没有这个项目');
+    db.exec('BEGIN');
+    try {
+      db.prepare('UPDATE projects SET deleted_at = NULL, updated_at = ? WHERE id = ?').run(now, id);
+      db.prepare('UPDATE todos SET deleted_at = NULL, updated_at = ? WHERE project_id = ? AND deleted_at = ?').run(now, id, project.deleted_at);
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+  } else if (type === 'todo') {
+    const todo = db.prepare('SELECT * FROM todos WHERE id = ? AND deleted_at IS NOT NULL').get(id);
+    if (!todo) throw new HttpError(404, '回收站里没有这条待办');
+    const owner = db.prepare('SELECT name, deleted_at FROM projects WHERE id = ?').get(todo.project_id);
+    if (!owner) throw new HttpError(400, '所属项目已被彻底删除，无法恢复');
+    if (owner.deleted_at) throw new HttpError(400, `所属项目「${owner.name}」还在回收站，请先恢复项目`);
+    db.prepare('UPDATE todos SET deleted_at = NULL, updated_at = ? WHERE id = ?').run(now, id);
+  } else {
+    throw new HttpError(400, 'type must be project or todo');
+  }
+  bumpVersion();
+}
+
+function purgeFromTrash(body) {
+  if (body.all === true) {
+    db.prepare('DELETE FROM projects WHERE deleted_at IS NOT NULL').run();
+    db.prepare('DELETE FROM todos WHERE deleted_at IS NOT NULL').run();
+    bumpVersion();
+    return;
+  }
+  const type = body.type;
+  const id = requireString(body.id, 'id');
+  const result = type === 'project'
+    ? db.prepare('DELETE FROM projects WHERE id = ? AND deleted_at IS NOT NULL').run(id)
+    : type === 'todo'
+      ? db.prepare('DELETE FROM todos WHERE id = ? AND deleted_at IS NOT NULL').run(id)
+      : null;
+  if (!result) throw new HttpError(400, 'type must be project or todo');
+  if (!result.changes) throw new HttpError(404, '回收站里没有这条记录');
   bumpVersion();
 }
 
@@ -518,6 +620,23 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/state' && req.method === 'GET') {
       return json(res, 200, readState());
     }
+    if (pathname === '/api/trash' && req.method === 'GET') {
+      return json(res, 200, { version: Number(getMeta('version') || 0), trash: readTrash() });
+    }
+    if (pathname === '/api/trash/restore' && req.method === 'POST') {
+      const body = await readBody(req);
+      restoreFromTrash(body);
+      const state = readState();
+      broadcast(state);
+      return json(res, 200, state);
+    }
+    if (pathname === '/api/trash/purge' && req.method === 'POST') {
+      const body = await readBody(req);
+      purgeFromTrash(body);
+      const state = readState();
+      broadcast(state);
+      return json(res, 200, state);
+    }
     if (pathname === '/api/events' && req.method === 'GET') {
       return handleEvents(req, res);
     }
@@ -541,7 +660,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (req.method === 'DELETE') {
         requireVersion(req);
-        deleteProject(id);
+        trashProject(id);
         const state = readState();
         broadcast(state);
         return json(res, 200, state);
@@ -567,7 +686,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (req.method === 'DELETE') {
         requireVersion(req);
-        deleteTodo(id);
+        trashTodo(id);
         const state = readState();
         broadcast(state);
         return json(res, 200, state);

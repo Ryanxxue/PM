@@ -1,8 +1,8 @@
 {
   "name": "pm-panel-local",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
-  "description": "项目管理面板：项目 + 待办、甘特图、按日视图、SQLite 本地持久化",
+  "description": "项目管理面板：项目 + 待办、甘特图、按日视图、回收站、SQLite 本地持久化",
   "scripts": {
     "start": "node server.mjs",
     "dev": "node --watch server.mjs",
